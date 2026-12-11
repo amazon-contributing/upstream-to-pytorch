@@ -14,6 +14,7 @@ import torch
 import torch._dynamo
 from torch._dynamo.bytecode_debugger import debug
 from torch._dynamo.test_case import run_tests, TestCase
+from torch.testing._internal.common_utils import HardwareClassification
 
 
 device_type = (
@@ -87,6 +88,8 @@ class InteractiveDebugSession:
 # -- the marker is orthogonal to the debugger mechanics under test.
 @torch._dynamo.config.patch(record_runtime_overhead=False)
 class TestBytecodeDebugger(TestCase):
+    hw_classification = HardwareClassification.GENERIC
+
     def test_debug_context_manager_basic(self):
         """Test that the debug context manager works without errors."""
 
@@ -213,7 +216,7 @@ class TestBytecodeDebugger(TestCase):
                     stack_at_call,
                     """\
 Stack (TOS at end):
-  [0] 0xADDR <function forward at 0xADDR>
+  [0] 0xADDR functools.partial(<built-in function _call_disabled>, <bound method forward of GraphModule()>)
   [1] 0x0 <NULL>
   [2] 0xADDR tensor(...)""",
                 )
@@ -223,7 +226,7 @@ Stack (TOS at end):
                     """\
 Stack (TOS at end):
   [0] 0x0 <NULL>
-  [1] 0xADDR <function forward at 0xADDR>
+  [1] 0xADDR functools.partial(<built-in function _call_disabled>, <bound method forward of GraphModule()>)
   [2] 0xADDR tensor(...)""",
                 )
 
@@ -456,12 +459,12 @@ Stack (TOS at end):
             if sys.version_info >= (3, 13):
                 self.assertExpectedInline(
                     stack_list,
-                    """[<function forward at 0xADDR>, <NULL>, tensor(...)]""",
+                    """[functools.partial(<built-in function _call_disabled>, <bound method forward of GraphModule()>), <NULL>, tensor(...)]""",
                 )
             else:
                 self.assertExpectedInline(
                     stack_list,
-                    """[<NULL>, <function forward at 0xADDR>, tensor(...)]""",
+                    """[<NULL>, functools.partial(<built-in function _call_disabled>, <bound method forward of GraphModule()>), tensor(...)]""",
                 )
 
         InteractiveDebugSession(fn, (torch.ones(3),), test_logic)
