@@ -24,8 +24,10 @@ BACKEND = c10d.get_default_backend_for_device(DEVICE_TYPE)
 
 NO_NCCL = not hasattr(c10d, "ProcessGroupNCCL")
 
-# Fails on Python-3.9, see https://github.com/pytorch/pytorch/issues/51619
+device_type = acc.type if (acc := torch.accelerator.current_accelerator()) else "cpu"
+backend = c10d.get_default_backend_for_device(device_type)
 
+# Fails on Python-3.9, see https://github.com/pytorch/pytorch/issues/51619
 
 # Skip dev-asan as torch + multiprocessing spawn have known issues
 if not TEST_WITH_DEV_DBG_ASAN:
@@ -34,55 +36,56 @@ if not TEST_WITH_DEV_DBG_ASAN:
         hw_classification = HardwareClassification.CUDA
 
         # Test Common Ops First.
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
         )
         def test_broadcast(self):
-            self._test_broadcast(BACKEND)
+            self._test_broadcast(backend)
 
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
         )
         def test_reduce(self):
-            self._test_reduce(BACKEND)
+            self._test_reduce(backend)
 
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
         )
         def test_allreduce(self):
-            self._test_allreduce(BACKEND)
+            self._test_allreduce(backend)
 
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
         )
         def test_all_gather(self):
-            self._test_all_gather(BACKEND)
+            self._test_all_gather(backend)
 
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
         )
         def test_all_to_all(self):
-            self._test_all_to_all(BACKEND)
+            self._test_all_to_all(backend)
 
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
         )
         def test_all_to_all_single(self):
-            self._test_all_to_all_single(BACKEND)
+            self._test_all_to_all_single(backend)
 
-        @requires_accelerator_dist_backend()
+        # Test Ops only supported in NCCL and XCCL.
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
@@ -92,9 +95,9 @@ if not TEST_WITH_DEV_DBG_ASAN:
             # This is required because these functions calls directly to the .dist and needs
             # the world to be initialized
             c10d.init_process_group(
-                store=store, rank=self.rank, world_size=self.world_size, backend=BACKEND
+                store=store, rank=self.rank, world_size=self.world_size, backend=backend
             )
-            device = torch.device(f"{DEVICE_TYPE}:{self.rank}")
+            device = torch.device(f"{device_type}:{self.rank}")
             x0 = torch.ones(5, 5, device=device) + self.rank
             x1 = torch.ones(5, 5, device=device) + self.rank + 1
             x0.requires_grad = True
@@ -114,7 +117,7 @@ if not TEST_WITH_DEV_DBG_ASAN:
             self.assertEqual(x0.grad, x_s_0)
             self.assertEqual(x1.grad, x_s_1)
 
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
@@ -124,9 +127,9 @@ if not TEST_WITH_DEV_DBG_ASAN:
             # This is required because these functions calls directly to the .dist and needs
             # the world to be initialized
             c10d.init_process_group(
-                store=store, rank=self.rank, world_size=self.world_size, backend=BACKEND
+                store=store, rank=self.rank, world_size=self.world_size, backend=backend
             )
-            device = torch.device(f"{DEVICE_TYPE}:{self.rank}")
+            device = torch.device(f"{device_type}:{self.rank}")
 
             class NonContiguousGrad(torch.autograd.Function):
                 @staticmethod
@@ -145,7 +148,7 @@ if not TEST_WITH_DEV_DBG_ASAN:
             y = torch.distributed.nn.reduce_scatter(y, [x0, x1])
             NonContiguousGrad.apply(y).sum().backward()
 
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
@@ -155,9 +158,9 @@ if not TEST_WITH_DEV_DBG_ASAN:
             # This is required because these functions calls directly to the .dist and needs
             # the world to be initialized
             c10d.init_process_group(
-                store=store, rank=self.rank, world_size=self.world_size, backend=BACKEND
+                store=store, rank=self.rank, world_size=self.world_size, backend=backend
             )
-            device = torch.device(f"{DEVICE_TYPE}:{self.rank}")
+            device = torch.device(f"{device_type}:{self.rank}")
 
             class NonContiguousGrad(torch.autograd.Function):
                 @staticmethod
@@ -173,7 +176,7 @@ if not TEST_WITH_DEV_DBG_ASAN:
             y = torch.distributed.nn.all_reduce(x)
             NonContiguousGrad.apply(y).sum().backward()
 
-        @requires_accelerator_dist_backend()
+        @requires_accelerator_dist_backend(["nccl", "xccl"])
         @skip_if_lt_x_gpu(2)
         @skip_but_pass_in_sandcastle_if(
             not _torch_dist_nn_available, "torch.distributed.nn is not available"
@@ -181,10 +184,10 @@ if not TEST_WITH_DEV_DBG_ASAN:
         def test_all_gather_base(self):
             store = c10d.FileStore(self.file_name, self.world_size)
             c10d.init_process_group(
-                store=store, rank=self.rank, world_size=self.world_size, backend=BACKEND
+                store=store, rank=self.rank, world_size=self.world_size, backend=backend
             )
 
-            device = torch.device(f"{DEVICE_TYPE}:{self.rank}")
+            device = torch.device(f"{device_type}:{self.rank}")
             x = torch.ones(5, 5, device=device) + self.rank
             x.requires_grad = True
 

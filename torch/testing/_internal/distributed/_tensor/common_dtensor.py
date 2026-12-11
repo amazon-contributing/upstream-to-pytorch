@@ -62,6 +62,7 @@ from torch.testing._internal.common_distributed import (
     TEST_SKIPS,
 )
 from torch.testing._internal.common_utils import (
+    preserves_unittest_skip_marks,
     set_rng_seed,
     TEST_CUDA,
     TEST_HPU,
@@ -710,10 +711,8 @@ class DTensorTestMixin:
 
 class DTensorContinuousTestBase(DTensorTestMixin, MultiProcContinuousTest):
     @classmethod
-    def backend_str(cls) -> str:
-        device_type = _get_device_type(cls.world_size)
-        backend = dist.get_default_backend_for_device(device_type)
-        return backend
+    def backend_str(cls, device) -> str:
+        return dist.get_default_backend_for_device(device)
 
     @classmethod
     def _init_pg(cls, rank, world_size, rdvz_file):
@@ -728,6 +727,7 @@ class DTensorContinuousTestBase(DTensorTestMixin, MultiProcContinuousTest):
         super()._init_pg(rank, world_size, rdvz_file)
 
 
+@preserves_unittest_skip_marks()
 class LocalDTensorContinuousTestBase(DTensorContinuousTestBase):
     @property
     def is_local_tensor_enabled(self) -> bool:
@@ -801,14 +801,13 @@ class DTensorTestBase(DTensorTestMixin, MultiProcessTestCase):
     def world_size(self) -> int:
         return NUM_DEVICES
 
-    @property
-    def backend(self) -> str:
-        backend = dist.get_default_backend_for_device(self.device_type)
-        return backend
+    @classmethod
+    def backend_str(cls, device) -> str:
+        return dist.get_default_backend_for_device(device)
 
     def init_pg(self, eager_init, backend: str | None = None) -> None:
         if backend is None:
-            backend = self.backend
+            backend = self.backend_str(self.device_type)
 
         requires_gpu = any(
             gpu_backend in backend for gpu_backend in ACCELERATOR_DIST_BACKENDS
@@ -1120,6 +1119,7 @@ class DTensorConverter:
             raise RuntimeError(f"Trying to convert to DTensor, but got {type(t)}")
 
 
+@preserves_unittest_skip_marks("join_or_run")
 class LocalDTensorOpTestBase(DTensorOpTestBase):
     @property
     def is_local_tensor_enabled(self) -> bool:
@@ -1179,6 +1179,7 @@ class LocalDTensorOpTestBase(DTensorOpTestBase):
         torch.manual_seed(0)
 
 
+@preserves_unittest_skip_marks("join_or_run")
 class LocalDTensorTestBase(DTensorTestBase):
     @property
     def is_local_tensor_enabled(self) -> bool:
@@ -1266,7 +1267,9 @@ def create_local_tensor_test_class(
         if not callable(fn):
             continue
         elif name in skipped_tests:
-            dct[name] = lambda self: self.skipTest("Skipped test")
+            dct[name] = unittest.skip("Skipped test")(
+                lambda self: self.skipTest("Skipped test")
+            )
         elif name.startswith("test_"):
             ctxs = [
                 lambda test: test._get_local_tensor_mode(),
