@@ -28,11 +28,10 @@ if not c10d.is_available():
     sys.exit(0)
 
 device_type = (
-    acc.type
-    if (acc := torch.accelerator.current_accelerator(check_available=True))
-    else "cpu"
+    acc.type if (acc := torch.accelerator.current_accelerator(True)) else "cpu"
 )
 BACKEND = c10d.get_default_backend_for_device(device_type)
+
 
 class AbstractProcessGroupShareTensorTest:
     world_size = 2
