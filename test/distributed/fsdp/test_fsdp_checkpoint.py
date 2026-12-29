@@ -355,7 +355,6 @@ class TestFSDPCheckpointSubmodule(FSDPTestContinuous):
             self.assertTrue(p1.grad.allclose(p2.grad))
 
 
-
 instantiate_device_type_tests(TestFSDPCheckpointSubmodule, globals(), allow_xpu=True)
 if __name__ == "__main__":
     run_tests()

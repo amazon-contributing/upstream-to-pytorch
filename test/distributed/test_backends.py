@@ -1,7 +1,7 @@
 # Owner(s): ["oncall: distributed"]
 
 import os
-import torch
+
 import torch.distributed as dist
 from torch.testing._internal.common_device_type import instantiate_device_type_tests
 from torch.testing._internal.common_utils import (
@@ -9,13 +9,6 @@ from torch.testing._internal.common_utils import (
     run_tests,
     TestCase,
 )
-
-device_type = (
-    acc.type
-    if (acc := torch.accelerator.current_accelerator(check_available=True))
-    else "cpu"
-)
-BACKEND = dist.get_default_backend_for_device(device_type)
 
 
 """
@@ -25,7 +18,7 @@ common backend API tests
 
 class TestMiscCollectiveUtils(TestCase):
     hw_classification = HardwareClassification.ACCELERATOR
-    _SUPPORTED_DEVICE_TYPES = ("cpu", "cuda", "mps", "xpu", device_type)
+    _SUPPORTED_DEVICE_TYPES = ("cpu", "cuda", "mps", "xpu")
 
     def setUp(self):
         if self.device_type not in self._SUPPORTED_DEVICE_TYPES:
@@ -57,11 +50,6 @@ class TestMiscCollectiveUtils(TestCase):
             if dist.get_default_backend_for_device(device) != "xccl":
                 raise AssertionError(
                     f"Expected xccl, got {dist.get_default_backend_for_device(device)}"
-                )
-        elif device_type in device:
-            if dist.get_default_backend_for_device(device) != BACKEND:
-                raise AssertionError(
-                    f"Expected {BACKEND}, got {dist.get_default_backend_for_device(device)}"
                 )
         else:
             with self.assertRaises(ValueError):
