@@ -114,7 +114,7 @@ jobs:
       image: ghcr.io/actions/actions-runner:latest
     steps:
       - name: Setup Linux
-        uses: pytorch/pytorch/.github/actions/setup-linux@main
+        uses: pytorch/test-infra/.github/actions/setup-linux-pytorch@main
         with:
           use-arc: true
           submodules: false
@@ -207,6 +207,9 @@ jobs:
           REMOTE_BUILDKIT: "1"
           CI: "1"
           DOCKER_IMAGE: ${{ steps.tag.outputs.docker-image }}
+          # main, release and v* builds share the BuildKit pods with ciflow/docker
+          # PR builds, so they build without any cache a PR build could have written
+          DOCKER_BUILD_NO_CACHE: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')) && '1' || '' }}
         shell: bash
         working-directory: .ci/docker
         run: |
@@ -215,6 +218,7 @@ jobs:
 
       - name: Mirror image to GHCR
         if: github.event_name == 'push'
+        timeout-minutes: 60
         env:
           ECR_DOCKER_IMAGE: ${{ steps.tag.outputs.docker-image }}
           DOCKER_TAG: ${{ steps.tag.outputs.docker-tag }}
@@ -226,8 +230,9 @@ jobs:
           if [[ "${{ github.ref_type }}" == "branch" ]]; then
             tags+=(-t "ghcr.io/pytorch/${TRUSTED_PREFIX}ci-image:${{ matrix.docker-image-name }}")
           fi
-          # `buildx imagetools create` does a server-side cross-registry copy,
-          # so we don't need a local pull/push round-trip.
+          # imagetools create runs on the runner. A blob mount only works inside
+          # one registry, so this copies through the job. The GHCR tag keeps
+          # the source digest.
           docker buildx imagetools create "${tags[@]}" "${ECR_DOCKER_IMAGE}"
 
       - name: Generate output
