@@ -15,9 +15,7 @@ from torch.nn.attention.flex_attention import flex_attention, flex_attention_hop
 from torch.testing._internal.common_device_type import instantiate_device_type_tests
 from torch.testing._internal.triton_utils import requires_gpu_and_triton
 from torch.utils._debug_mode import DebugMode
-device_type = acc.type if (acc := torch.accelerator.current_accelerator()) else "cpu"
 from torch.utils.checkpoint import (
-
     checkpoint,
     CheckpointPolicy,
     create_selective_checkpoint_contexts,
