@@ -2,7 +2,6 @@
 
 import os
 import pickle
-import unittest
 from io import BytesIO
 from typing import cast
 from unittest.mock import patch
@@ -20,6 +19,7 @@ from torch.testing._internal.common_utils import (
 
 
 DEBUG_ENV = "TORCH_SERIALIZATION_DEBUG"
+
 
 class MyClass:
     def __init__(self, a: int) -> None:

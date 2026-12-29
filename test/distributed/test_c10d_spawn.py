@@ -30,7 +30,6 @@ if not c10d.is_available():
 device_type = (
     acc.type if (acc := torch.accelerator.current_accelerator(True)) else "cpu"
 )
-BACKEND = c10d.get_default_backend_for_device(device_type)
 
 
 class AbstractProcessGroupShareTensorTest:
@@ -141,6 +140,24 @@ class TestDistributedNNFunctions(MultiProcessTestCase):
             self.assertEqual(x.grad, 2 * torch.cos(x))
         elif self.rank == 0:
             self.assertEqual(x.grad, torch.zeros(5, 5, device=device))
+
+    def _test_broadcast_subgroup_with_nonzero_global_src(self, backend):
+        store = c10d.FileStore(self.file_name, self.world_size)
+        c10d.init_process_group(
+            store=store,
+            rank=self.rank,
+            world_size=self.world_size,
+            backend=backend,
+        )
+        # The CPU variant can run on a host with accelerators.
+        device = torch.device(f"{self.device_type}:{self.rank}")
+        group = c10d.new_group([1])
+
+        if self.rank == 1:
+            x = torch.ones(5, 5, device=device, requires_grad=True)
+            y = torch.distributed.nn.broadcast(x, 1, group=group)
+            y.sum().backward()
+            self.assertEqual(x.grad, torch.ones_like(x))
 
     def _test_reduce(self, backend):
         store = c10d.FileStore(self.file_name, self.world_size)

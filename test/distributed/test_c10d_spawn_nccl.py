@@ -1,5 +1,6 @@
 # Owner(s): ["oncall: distributed"]
 
+
 from test_c10d_spawn import _torch_dist_nn_available, TestDistributedNNFunctions
 
 import torch
@@ -15,12 +16,6 @@ from torch.testing._internal.common_utils import (
     TEST_WITH_DEV_DBG_ASAN,
 )
 
-DEVICE_TYPE = (
-    acc.type
-    if (acc := torch.accelerator.current_accelerator(check_available=True))
-    else "cpu"
-)
-BACKEND = c10d.get_default_backend_for_device(DEVICE_TYPE)
 
 NO_NCCL = not hasattr(c10d, "ProcessGroupNCCL")
 
