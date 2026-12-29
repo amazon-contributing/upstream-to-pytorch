@@ -37,7 +37,7 @@ from torch.testing._internal.logging_utils import (
     make_logging_test,
     make_settings_test,
 )
-from torch.testing._internal.triton_utils import requires_accelerator_and_triton
+from torch.testing._internal.triton_utils import requires_cuda_and_triton
 
 
 requires_gpu = unittest.skipUnless(
@@ -187,7 +187,7 @@ class LoggingTests(LoggingTestCase):
             len(records), 8 * (1 + torch._inductor.config.loop_ordering_after_fusion)
         )
 
-    @requires_accelerator_and_triton
+    @requires_cuda_and_triton
     @make_logging_test(cudagraphs=True)
     def test_cudagraphs(self, records):
         fn_opt = torch.compile(mode="reduce-overhead")(inductor_schedule_fn)  # noqa: UNSPECIFIED_BACKEND
@@ -256,7 +256,7 @@ class LoggingTests(LoggingTestCase):
         record_str = "\n".join(r.getMessage() for r in records)
         # The recompilation log should include a hint explaining which closure variable
         # the cell_contents refers to
-        self.assertIn('(HINT: guard on "n2")', record_str)
+        self.assertIn('(HINT: guard on "n2",', record_str)
 
     @make_logging_test(recompiles=True)
     def test_recompiles_nested_closure_variable_hint(self, records):
@@ -291,7 +291,7 @@ class LoggingTests(LoggingTestCase):
 
         record_str = "\n".join(r.getMessage() for r in records)
         # The recompilation log should show the hint for the first closure variable
-        self.assertIn('(HINT: guard on "inner_val")', record_str)
+        self.assertIn('(HINT: guard on "inner_val",', record_str)
         # Verify it shows the full nested path
         self.assertIn("cell_contents.__closure__", record_str)
 
@@ -322,7 +322,7 @@ class LoggingTests(LoggingTestCase):
 
         record_str = "\n".join(r.getMessage() for r in records)
         # The hint should show the full path from closure var: "transform".scale
-        self.assertIn('(HINT: guard on "transform".scale)', record_str)
+        self.assertIn('(HINT: guard on "transform".scale,', record_str)
 
     test_dynamo_debug = within_range_record_test(30, 90, dynamo=logging.DEBUG)
     test_dynamo_info = within_range_record_test(2, 10, dynamo=logging.INFO)
@@ -435,7 +435,7 @@ Found from :
         exitstack.close()
 
     @requires_distributed()
-    @requires_accelerator_and_triton
+    @requires_cuda_and_triton
     @make_logging_test(ddp_graphs=True)
     def test_ddp_graphs(self, records):
         class ToyModel(torch.nn.Module):
@@ -1215,6 +1215,14 @@ TRACE FX call mul from test_logging.py:N in fn (LoggingTests.test_trace_call_pre
                     ~~^~~""",
         )
 
+    def test_trace_call_off_does_not_parse_source_files(self):
+        def fn(x):
+            return x.sin()
+
+        torch._dynamo.funcname_cache.clearcache()
+        torch.compile(fn, backend="eager")(torch.randn(3))
+        self.assertEqual(torch._dynamo.funcname_cache.cache, {})
+
     @skipIfNotPy311
     @make_logging_test(trace_call=True)
     def test_trace_call_inline_call(self, records):
@@ -1528,7 +1536,7 @@ fn(torch.randn(5))
         # Test program
         @torch.compile(backend="eager")
         def foo():
-            x = torch.ones([10], device=device_type)
+            x = torch.ones([10])
 
             def bar():
                 y = x + x
@@ -1548,7 +1556,7 @@ fn(torch.randn(5))
         def baz(x):
             return x + 1
 
-        baz(torch.ones(3, device=device_type))
+        baz(torch.ones(3))
 
         # `_log_traced_frames` is registered as an atexit callback, so we invoke
         # it explicitly for testing.
