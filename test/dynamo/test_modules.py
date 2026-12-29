@@ -16,10 +16,6 @@ from typing import NamedTuple
 from unittest.mock import patch
 
 import torch
-
-device_type = (
-    acc.type if (acc := torch.accelerator.current_accelerator(True)) else "cpu"
-)
 import torch._dynamo.test_case
 import torch._dynamo.testing
 import torch.nn.functional as F
@@ -1297,8 +1293,8 @@ class NNModuleTests(torch._dynamo.test_case.TestCase):
         y = model(x)
 
     def test_module_forward_has_graph_break(self):
-        m = ModuleForwardHasGraphBreak().to(device_type)
-        x = torch.rand([10, 10], device=device_type)
+        m = ModuleForwardHasGraphBreak()
+        x = torch.rand([10, 10])
         ref = m(x)
         opt_m = torch.compile(m, backend="eager")
         res = opt_m(x)
@@ -4021,12 +4017,12 @@ class OptimizedModuleTest(torch._dynamo.test_case.TestCase):
                 return self.linear(x)
 
         torch.manual_seed(0)
-        model = SimpleModel().to(device_type)
+        model = SimpleModel()
 
         model.linear.register_forward_pre_hook(pre_forward_rename_hook)
         model.linear.register_forward_hook(post_forward_restore_hook)
 
-        input_tensor = torch.randn(4, 10, device=device_type)
+        input_tensor = torch.randn(4, 10)
 
         eager_output = model(input_tensor)
         if not hasattr(model.linear, "weight"):
@@ -4035,7 +4031,7 @@ class OptimizedModuleTest(torch._dynamo.test_case.TestCase):
             raise AssertionError("Expected model.linear to not have _tmp_weight")
 
         torch.manual_seed(0)
-        model_to_compile = SimpleModel().to(device_type)
+        model_to_compile = SimpleModel()
         model_to_compile.linear.register_forward_pre_hook(pre_forward_rename_hook)
         model_to_compile.linear.register_forward_hook(post_forward_restore_hook)
 
@@ -4078,8 +4074,8 @@ class OptimizedModuleTest(torch._dynamo.test_case.TestCase):
         def noop_hook(module, args, kwargs, output):
             pass
 
-        inp = torch.randn(4, 4, device=device_type)
-        model = NLayerModel(num_layers=20, dim=4).to(device_type)
+        inp = torch.randn(4, 4)
+        model = NLayerModel(num_layers=20, dim=4)
         output_eager = model(inp)
 
         # Set hooks for compiled layers
