@@ -280,7 +280,7 @@ class TestJoin(DistributedTestBase):
     def test_single_joinable_post_hooks(self, device):
         r"""Tests the post-hooks of a single :class:`Joinable`."""
         num_joinables = 1
-        num_allreduces = 0
+        num_allreduces = 0  # set to 0 to skip the main hooks
         run_post_hooks = False
 
         self._test_join_base(
