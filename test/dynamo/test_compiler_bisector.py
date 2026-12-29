@@ -21,8 +21,6 @@ from torch.testing._internal.common_utils import HardwareClassification
 from torch.utils._triton import has_triton, has_triton_for_device
 
 
-device_type = acc.type if (acc := torch.accelerator.current_accelerator()) else "cpu"
-
 aten = torch.ops.aten
 
 
@@ -49,7 +47,6 @@ class TestCompilerBisector(TestCase):
         lib = Library(self.test_ns, "FRAGMENT")  # noqa: SCOPED_LIBRARY
         self.lib = lib
         return lib
-
 
     def test_pre_grad(self):
         import operator
@@ -88,7 +85,6 @@ class TestCompilerBisector(TestCase):
         self.assertEqual(out.subsystem, "pre_grad_passes")
         self.assertEqual(out.bisect_number, 3)
         self.assertTrue("pre_grad_custom_pass" in out.debug_info)
-
 
     def test_crossref(self):
         with _scoped_library(self.test_ns, "FRAGMENT") as lib:
