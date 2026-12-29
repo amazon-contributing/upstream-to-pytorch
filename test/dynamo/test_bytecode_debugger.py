@@ -17,11 +17,6 @@ from torch._dynamo.test_case import run_tests, TestCase
 from torch.testing._internal.common_utils import HardwareClassification
 
 
-device_type = (
-    acc.type if (acc := torch.accelerator.current_accelerator(True)) else "cpu"
-)
-
-
 class InteractiveDebugSession:
     """Allows reactive interaction with the bytecode debugger in tests.
 
@@ -162,7 +157,7 @@ class TestBytecodeDebugger(TestCase):
         def fn(x):
             return x + 1
 
-        input_tensor = torch.tensor([1.0, 2.0, 3.0], device=device_type)
+        input_tensor = torch.tensor([1.0, 2.0, 3.0])
         expected_result = input_tensor + 1
 
         def test_logic(sess, initial):
