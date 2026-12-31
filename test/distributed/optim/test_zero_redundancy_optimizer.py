@@ -86,7 +86,9 @@ class TestZeroRedundancyOptimizerContinuous(MultiProcContinuousTest):
 
     @classmethod
     def backend_str(cls, device):
-        return {"cuda": "nccl", "hpu": "hccl", "xpu": "xccl"}.get(device, "gloo")
+        return {"cuda": "nccl", "hpu": "hccl", "xpu": "xccl"}.get(
+            device
+        ) or dist.get_default_backend_for_device(device)
 
     @classmethod
     def _init_pg(cls, rank, world_size, rdvz_file):
