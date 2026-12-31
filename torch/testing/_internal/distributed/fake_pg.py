@@ -8,6 +8,7 @@ import torch.distributed as dist
 # still registers it, as it did before the move.
 from torch.distributed._backends.fake import (
     _create_fake_pg,
+    _register_fake_backend,
     FakeProcessGroup,
     FakeStore,
 )
@@ -15,19 +16,18 @@ from torch.distributed._backends.fake import (
 
 __all__ = ["FakeProcessGroup", "FakeStore"]
 
-# Register here, with the PrivateUse1 device, rather than through
-# _register_fake_backend(). Out-of-tree test runs overlay only
-# torch/testing/_internal onto a released torch, whose _backends/fake.py
-# registers cpu, cuda, hpu and xpu only, so the fork's PrivateUse1 device in
-# that file never takes effect there.
-_fake_pg_devices = ["cpu", "cuda", "hpu", "xpu"]
-_pu1_backend = torch._C._get_privateuse1_backend_name()
-if _pu1_backend != "privateuseone":
-    _fake_pg_devices.append(_pu1_backend)
+_register_fake_backend()
 
-dist.Backend.register_backend(
-    dist.Backend.FAKE,
-    _create_fake_pg,
-    extended_api=True,
-    devices=_fake_pg_devices,
-)
+# Out-of-tree test runs overlay only torch/testing/_internal onto a released
+# torch. Its _register_fake_backend() registers cpu, cuda, hpu and xpu only.
+# Add the PrivateUse1 device, and keep the devices that the installed torch
+# registers.
+_fake_pg_devices = dist.Backend.backend_capability[dist.Backend.FAKE]
+_pu1_backend = torch._C._get_privateuse1_backend_name()
+if _pu1_backend != "privateuseone" and _pu1_backend not in _fake_pg_devices:
+    dist.Backend.register_backend(
+        dist.Backend.FAKE,
+        _create_fake_pg,
+        extended_api=True,
+        devices=[*_fake_pg_devices, _pu1_backend],
+    )
